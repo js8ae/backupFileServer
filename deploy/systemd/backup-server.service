@@ -11,6 +11,9 @@ Group=backup
 # 시크릿은 이 파일에서 관리 (chmod 600, root:root)
 EnvironmentFile=/etc/backup-server/backup-server.env
 
+# 한글 파일명 경로 처리용. 없으면 JVM 파일명 인코딩이 ASCII 가 되어 InvalidPathException 발생
+Environment=LANG=C.UTF-8
+
 WorkingDirectory=/opt/backup-server
 
 ExecStart=/usr/bin/java \

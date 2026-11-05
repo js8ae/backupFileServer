@@ -189,6 +189,22 @@ class TusUploadE2EIT extends AbstractIT {
             "응답 본문: " + resp.getBody());
     }
 
+    // ── 시나리오 6: 한글 파일명 Base64 헤더 ──────────────────
+
+    @Test
+    void 한글_파일명_B64_헤더_복원() throws Exception {
+        String jwt = givenHospital(new HospitalId(20006L), "한글파일명병원", validLicense());
+
+        HttpHeaders headers = tusCreateHeaders(jwt, "FILE", "test.jpg", null, 512L);
+        headers.set("Upload-Filename-B64", "6rKA7IKs7IKs7KeELmpwZw=="); // 검사사진.jpg
+        ResponseEntity<Void> created = http.exchange(
+            base + "/files", HttpMethod.POST, new HttpEntity<>(headers), Void.class);
+
+        assertEquals(HttpStatus.CREATED, created.getStatusCode());
+        UUID sessionId = UUID.fromString(created.getHeaders().getFirst("X-Session-Id"));
+        assertEquals("검사사진.jpg", sessionRepository.findById(sessionId).orElseThrow().originalFilename());
+    }
+
     // ── 헬퍼 ──────────────────────────────────────────────
 
     private String givenHospital(HospitalId id, String name, Instant[] license) {

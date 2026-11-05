@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.UUID;
 
 @Tag(name = "Upload (TUS 1.0)", description = "TUS 1.0 프로토콜 기반 청크 업로드. 모든 요청에 `Authorization: Bearer <JWT>` 와 `Tus-Resumable: 1.0.0` 헤더가 필요합니다.")
@@ -65,8 +67,10 @@ public class TusUploadController {
     public ResponseEntity<Void> post(
             @Parameter(description = "백업 유형 (DB | FILE)", required = true)
             @RequestHeader("Upload-Type") String uploadType,
-            @Parameter(description = "원본 파일명", required = true)
+            @Parameter(description = "원본 파일명 (ASCII 외 문자는 Upload-Filename-B64 사용)", required = true)
             @RequestHeader("Upload-Filename") String filename,
+            @Parameter(description = "원본 파일명 UTF-8 Base64 (전달 시 Upload-Filename 보다 우선)")
+            @RequestHeader(value = "Upload-Filename-B64", required = false) String filenameB64,
             @Parameter(description = "전체 파일 크기 (bytes)", required = true)
             @RequestHeader("Upload-Length") long uploadLength,
             @Parameter(description = "SHA-256 hex (선택 — 전달 시 완료 후 무결성 검증)")
@@ -76,6 +80,10 @@ public class TusUploadController {
             HttpServletResponse response) throws IOException {
 
         BackupType type = BackupType.valueOf(uploadType.toUpperCase());
+        // HTTP 헤더는 ISO-8859-1 로 해석되어 한글이 깨지므로 Base64 로 받은 UTF-8 원본을 우선 사용
+        if (filenameB64 != null && !filenameB64.isBlank()) {
+            filename = new String(Base64.getDecoder().decode(filenameB64.trim()), StandardCharsets.UTF_8);
+        }
         UUID sessionId = initiateUpload.initiate(new InitiateUploadUseCase.Command(
                 caller, type, filename, uploadLength, sha256));
 

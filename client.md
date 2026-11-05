@@ -83,6 +83,7 @@ Upload-Sha256: (선택) e3b0c44298fc1c149afb...
 | `Tus-Resumable` | ✅ | 반드시 `1.0.0` 고정 |
 | `Upload-Type` | ✅ | `DB` 또는 `FILE` |
 | `Upload-Filename` | ✅ | 원본 파일명 |
+| `Upload-Filename-B64` | ❌ | 원본 파일명의 UTF-8 Base64 — 한글 등 비 ASCII 파일명은 필수, 전달 시 `Upload-Filename` 보다 우선 |
 | `Upload-Length` | ✅ | 전체 파일 크기 (bytes) |
 | `Upload-Sha256` | ❌ | SHA-256 hex — 전달 시 업로드 완료 후 무결성 검증 |
 

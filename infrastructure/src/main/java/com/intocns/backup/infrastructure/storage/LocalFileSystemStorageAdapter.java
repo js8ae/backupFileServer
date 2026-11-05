@@ -173,7 +173,8 @@ public class LocalFileSystemStorageAdapter implements BackupStoragePort {
     }
 
     private static String sanitize(String filename) {
-        return filename.replaceAll("[^A-Za-z0-9._-]", "_");
+        // 한글 등 유니코드 문자·숫자는 유지, 경로 구분자·공백·특수문자만 치환 (JVM 이 UTF-8 locale 이어야 함 — systemd LANG 참고)
+        return filename.replaceAll("[^\\p{L}\\p{N}._-]", "_");
     }
 
     private static MessageDigest newSha256Digest() {
