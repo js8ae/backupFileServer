@@ -112,8 +112,9 @@ public class InitiateUploadUseCase {
         long dbReserved = dbArtifacts.stream().mapToLong(BackupArtifact::sizeBytes).sum();
 
         long fileLimit = quota.limitBytes() - dbReserved;
-        if (fileLimit <= 0) {
-            // DB 파일만으로도 한도 초과 — FILE 업로드 불가
+        if (fileLimit <= 0 || newFileSize > fileLimit) {
+            // DB만으로 한도 초과이거나, FILE을 전부 지워도 못 들어가는 크기 — evict 전에 거절
+            // (evict 후 throw하면 롤백돼도 trash로 옮긴 파일은 복구되지 않음, 2026-12-02 장애)
             throw new QuotaExceededException(hospitalId, quota.usedBytes(), quota.limitBytes());
         }
 

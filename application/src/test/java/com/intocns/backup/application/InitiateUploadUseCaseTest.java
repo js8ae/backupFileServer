@@ -107,19 +107,19 @@ class InitiateUploadUseCaseTest {
     }
 
     @Test
-    void FILE_evict_후에도_공간_부족하면_507() throws IOException {
+    void FILE_전부_evict해도_부족한_크기면_evict_없이_507() throws IOException {
         given(hospitalRepository.findById(HOSPITAL_ID)).willReturn(Optional.of(activeHospital()));
         given(quotaRepository.findByHospitalId(HOSPITAL_ID))
                 .willReturn(Optional.of(new HospitalQuota(HOSPITAL_ID, 9_800L, 10_000L)));
-        // DB artifact 9800 → fileLimit = 200
+        // DB artifact 9800 → fileLimit = 200. 기존 FILE이 있어도 500바이트는 절대 못 들어감
         given(artifactRepository.findByHospitalIdAndType(HOSPITAL_ID, BackupType.DB))
                 .willReturn(List.of(artifact(BackupType.DB, "/artifacts/db.zip", 9_800L)));
-        // FILE 없음 → evict 불가, 500바이트 업로드 시 507
-        given(artifactRepository.findByHospitalIdAndType(HOSPITAL_ID, BackupType.FILE))
-                .willReturn(List.of());
 
         assertThrows(QuotaExceededException.class, () -> useCase.initiate(fileCommand(500L)));
+        // evict 후 롤백되면 trash로 간 파일만 남는 버그(2026-12-02) 회귀 방지
+        verify(artifactRepository, never()).findByHospitalIdAndType(HOSPITAL_ID, BackupType.FILE);
         verify(storagePort, never()).moveToTrash(any());
+        verify(artifactRepository, never()).markPurged(any(), any());
     }
 
     @Test
