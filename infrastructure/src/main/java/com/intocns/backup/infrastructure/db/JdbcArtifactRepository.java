@@ -56,8 +56,16 @@ public class JdbcArtifactRepository implements ArtifactRepository {
     }
 
     @Override
-    public List<BackupArtifact> findAllActive() {
-        return jdbc.sql("SELECT * FROM backup_artifact WHERE purged_at IS NULL")
+    public List<BackupArtifact> findActivePage(UUID afterId, int limit) {
+        return jdbc.sql("""
+                SELECT * FROM backup_artifact
+                WHERE purged_at IS NULL
+                  AND id > :afterId
+                ORDER BY id
+                LIMIT :limit
+                """)
+                .param("afterId", afterId != null ? afterId.toString() : "")
+                .param("limit", limit)
                 .query(this::mapRow)
                 .list();
     }

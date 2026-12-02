@@ -99,6 +99,11 @@ public class LocalFileSystemStorageAdapter implements BackupStoragePort {
     }
 
     @Override
+    public long size(Path path) throws IOException {
+        return Files.size(path);
+    }
+
+    @Override
     public int purgeTrash(LocalDate cutoff) throws IOException {
         if (!Files.exists(trashRoot)) {
             return 0;
