@@ -54,7 +54,7 @@ backup-server/
 | `QuotaRebalanceJob` | 매일 01:00 | 병원 한도 변경 후 초과 FILE artifact 자동 정리 |
 | `RetentionPolicyJob` | 매일 02:00 | expires_at 만료 artifact → trash 이동 (무기한 정책 하에서는 미동작) |
 | `IntegrityVerificationJob` | 매일 03:00 | 매일 파일 존재·크기 확인, 일요일만 SHA-256 전수 재검증 (비트 부패 감지). 실행 중이면 다음 실행 건너뜀 |
-| `TrashCleanupJob` | 매일 04:00 | trash 7일 경과 파일 영구 삭제 |
+| `TrashCleanupJob` | 매일 04:00 | trash 이동 후 7일 경과 파일 영구 삭제 (이동 시 mtime 갱신, mtime 기준) |
 | `ExpiredSessionCleanupJob` | 매 정시 | 만료 세션 ABORTED 처리 + TUS 임시 파일 정리 |
 
 ---

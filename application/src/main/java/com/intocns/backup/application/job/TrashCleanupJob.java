@@ -57,8 +57,8 @@ public class TrashCleanupJob {
         LocalDate cutoff = LocalDate.now(ZoneOffset.UTC).minusDays(trashDays);
         int deleted = storagePort.purgeTrash(cutoff);
         if (deleted > 0) {
-            log.info("job=TrashCleanup done deleted_dirs={} cutoff={}", deleted, cutoff);
+            log.info("job=TrashCleanup done deleted_files={} cutoff={}", deleted, cutoff);
         }
-        return Map.of("deleted_dirs", String.valueOf(deleted), "cutoff", cutoff.toString());
+        return Map.of("deleted_files", String.valueOf(deleted), "cutoff", cutoff.toString());
     }
 }

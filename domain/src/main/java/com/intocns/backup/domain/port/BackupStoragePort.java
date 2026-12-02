@@ -14,6 +14,6 @@ public interface BackupStoragePort {
     void restoreFromTrash(Path artifactPath) throws IOException;
     String sha256(Path path) throws IOException;
     long size(Path path) throws IOException;
-    /** cutoff 이전 날짜의 trash 하위 디렉토리를 영구 삭제. 삭제된 디렉토리 수 반환 */
+    /** trash 이동 시각(파일 mtime)이 cutoff 날짜 이하(UTC)인 파일을 영구 삭제. 삭제된 파일 수 반환 */
     int purgeTrash(LocalDate cutoff) throws IOException;
 }
