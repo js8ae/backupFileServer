@@ -264,7 +264,7 @@ MariaDB, UTF-8mb4, 모든 시각은 UTC 기준 `DATETIME(6)`.
 |---|---|
 | 서버 URL | `https://backup.intocns.com:8282` |
 | Swagger UI | `https://backup.intocns.com:8282/swagger-ui/index.html` (허용 IP 제한) |
-| SSL 인증서 | `*.intocns.com` 와일드카드 (`/etc/ssl/intocns_20250825/`) |
+| SSL 인증서 | `*.intocns.com` 와일드카드 (`/etc/ssl/intocns_20260911/`, 만료 2027-03-28) |
 | 스토리지 | `/data/backup/{incoming,artifacts,trash}` |
 | 서비스 유저 | `intobackup` |
 
