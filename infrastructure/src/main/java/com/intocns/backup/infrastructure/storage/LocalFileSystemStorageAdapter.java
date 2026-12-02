@@ -5,6 +5,8 @@ import com.intocns.backup.domain.model.HospitalId;
 import com.intocns.backup.domain.port.BackupStoragePort;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -62,6 +64,25 @@ public class LocalFileSystemStorageAdapter implements BackupStoragePort {
 
     @Override
     public void moveToTrash(Path artifactPath) throws IOException {
+        // 트랜잭션 안이면 커밋 후 이동: 롤백 시 DB는 active인데 파일만 trash로 가는 유실 방지 (2026-12-02 장애)
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    try {
+                        moveToTrashNow(artifactPath);
+                    } catch (IOException | RuntimeException e) {
+                        // DB는 이미 purged — 파일은 artifacts에 고아로 남음 (유실 아님, 수동 정리 대상)
+                        log.error("moveToTrash after commit failed, orphan left path={} msg={}", artifactPath, e.getMessage(), e);
+                    }
+                }
+            });
+            return;
+        }
+        moveToTrashNow(artifactPath);
+    }
+
+    private void moveToTrashNow(Path artifactPath) throws IOException {
         Path relative = artifactsRoot.relativize(artifactPath);
         Path trashTarget = trashRoot.resolve(relative);
 

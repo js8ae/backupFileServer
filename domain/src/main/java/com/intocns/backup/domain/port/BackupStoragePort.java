@@ -9,6 +9,7 @@ import java.time.LocalDate;
 
 public interface BackupStoragePort {
     Path promoteToArtifacts(Path incomingDataPath, HospitalId hospitalId, BackupType type, String filename) throws IOException;
+    /** 트랜잭션 안에서 호출되면 커밋 후에 이동(롤백 시 이동 안 함). 커밋 후 실패는 예외 대신 로그로 남는다 */
     void moveToTrash(Path artifactPath) throws IOException;
     void restoreFromTrash(Path artifactPath) throws IOException;
     String sha256(Path path) throws IOException;
