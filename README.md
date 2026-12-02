@@ -193,7 +193,7 @@ Tus-Resumable: 1.0.0
 
 ## DB 스키마
 
-MariaDB, UTF-8mb4, 모든 시각은 UTC 기준 `DATETIME(6)`.
+MariaDB, UTF-8mb4, 시각은 `DATETIME(6)`에 **서버 로컬 타임존(KST)** 으로 저장된다. JDBC가 `Instant`를 JVM 기본 TZ로 변환하기 때문이다(`connectionTimeZone` 미설정). 읽을 때 `getTimestamp(col, UTC Calendar)`를 쓰면 9시간 어긋나므로 쓰지 말 것. 운영 DB에 직접 시각을 넣을 때도 서버 로컬 시각을 쓴다.
 
 | 테이블 | 역할 |
 |---|---|
