@@ -12,7 +12,8 @@ import java.util.UUID;
 public interface ArtifactRepository {
     BackupArtifact save(BackupArtifact artifact);
     Optional<BackupArtifact> findById(UUID id);
-    List<BackupArtifact> findAllActive();
+    /** 비삭제 artifact를 id 순으로 afterId 다음부터 limit개 (keyset 페이지). afterId null이면 처음부터 */
+    List<BackupArtifact> findActivePage(UUID afterId, int limit);
     List<BackupArtifact> findByHospitalId(HospitalId hospitalId);
     /** 해당 병원·타입의 비삭제 artifact를 오래된 순(ASC)으로 반환 */
     List<BackupArtifact> findByHospitalIdAndType(HospitalId hospitalId, BackupType type);

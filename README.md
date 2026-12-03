@@ -53,8 +53,8 @@ backup-server/
 |---|---|---|
 | `QuotaRebalanceJob` | 매일 01:00 | 병원 한도 변경 후 초과 FILE artifact 자동 정리 |
 | `RetentionPolicyJob` | 매일 02:00 | expires_at 만료 artifact → trash 이동 (무기한 정책 하에서는 미동작) |
-| `IntegrityVerificationJob` | 매일 03:00 | 저장 파일 SHA-256 주기 재검증 (비트 부패 감지) |
-| `TrashCleanupJob` | 매일 04:00 | trash 7일 경과 파일 영구 삭제 |
+| `IntegrityVerificationJob` | 매일 03:00 | 매일 파일 존재·크기 확인, 일요일만 SHA-256 전수 재검증 (비트 부패 감지). 실행 중이면 다음 실행 건너뜀 |
+| `TrashCleanupJob` | 매일 04:00 | trash 이동 후 7일 경과 파일 영구 삭제 (이동 시 mtime 갱신, mtime 기준) |
 | `ExpiredSessionCleanupJob` | 매 정시 | 만료 세션 ABORTED 처리 + TUS 임시 파일 정리 |
 
 ---
@@ -193,7 +193,7 @@ Tus-Resumable: 1.0.0
 
 ## DB 스키마
 
-MariaDB, UTF-8mb4, 모든 시각은 UTC 기준 `DATETIME(6)`.
+MariaDB, UTF-8mb4, 시각은 `DATETIME(6)`에 **서버 로컬 타임존(KST)** 으로 저장된다. JDBC가 `Instant`를 JVM 기본 TZ로 변환하기 때문이다(`connectionTimeZone` 미설정). 읽을 때 `getTimestamp(col, UTC Calendar)`를 쓰면 9시간 어긋나므로 쓰지 말 것. 운영 DB에 직접 시각을 넣을 때도 서버 로컬 시각을 쓴다.
 
 | 테이블 | 역할 |
 |---|---|
@@ -264,7 +264,7 @@ MariaDB, UTF-8mb4, 모든 시각은 UTC 기준 `DATETIME(6)`.
 |---|---|
 | 서버 URL | `https://backup.intocns.com:8282` |
 | Swagger UI | `https://backup.intocns.com:8282/swagger-ui/index.html` (허용 IP 제한) |
-| SSL 인증서 | `*.intocns.com` 와일드카드 (`/etc/ssl/intocns_20250825/`) |
+| SSL 인증서 | `*.intocns.com` 와일드카드 (`/etc/ssl/intocns_20260911/`, 만료 2027-03-28) |
 | 스토리지 | `/data/backup/{incoming,artifacts,trash}` |
 | 서비스 유저 | `intobackup` |
 

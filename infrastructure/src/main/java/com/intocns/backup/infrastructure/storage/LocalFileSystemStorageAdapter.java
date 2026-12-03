@@ -5,6 +5,8 @@ import com.intocns.backup.domain.model.HospitalId;
 import com.intocns.backup.domain.port.BackupStoragePort;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,12 +17,12 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.time.DateTimeException;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
@@ -62,12 +64,33 @@ public class LocalFileSystemStorageAdapter implements BackupStoragePort {
 
     @Override
     public void moveToTrash(Path artifactPath) throws IOException {
+        // 트랜잭션 안이면 커밋 후 이동: 롤백 시 DB는 active인데 파일만 trash로 가는 유실 방지 (2026-12-02 장애)
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    try {
+                        moveToTrashNow(artifactPath);
+                    } catch (IOException | RuntimeException e) {
+                        // DB는 이미 purged — 파일은 artifacts에 고아로 남음 (유실 아님, 수동 정리 대상)
+                        log.error("moveToTrash after commit failed, orphan left path={} msg={}", artifactPath, e.getMessage(), e);
+                    }
+                }
+            });
+            return;
+        }
+        moveToTrashNow(artifactPath);
+    }
+
+    private void moveToTrashNow(Path artifactPath) throws IOException {
         Path relative = artifactsRoot.relativize(artifactPath);
         Path trashTarget = trashRoot.resolve(relative);
 
         Files.createDirectories(trashTarget.getParent());
         try {
             Files.move(artifactPath, trashTarget, StandardCopyOption.ATOMIC_MOVE);
+            // move는 mtime을 보존함 → trash 들어온 시각으로 갱신해야 purgeTrash가 보관기간을 이 시점부터 계산
+            Files.setLastModifiedTime(trashTarget, FileTime.from(Instant.now()));
         } catch (NoSuchFileException e) {
             // 파일이 이미 없는 경우 — DB 정리(markPurged, subtractUsage)는 계속 진행
             log.warn("moveToTrash skipped, file not found: {}", artifactPath);
@@ -99,37 +122,31 @@ public class LocalFileSystemStorageAdapter implements BackupStoragePort {
     }
 
     @Override
+    public long size(Path path) throws IOException {
+        return Files.size(path);
+    }
+
+    @Override
     public int purgeTrash(LocalDate cutoff) throws IOException {
         if (!Files.exists(trashRoot)) {
             return 0;
         }
 
-        // trash 구조: {hospitalId}/{type}/{yyyy}/{MM}/{dd}/{file}
-        // depth=5 디렉토리(dd 레벨)를 순회해 날짜 비교 후 삭제
-        List<Path> dayDirs;
-        try (Stream<Path> walk = Files.walk(trashRoot, 5)) {
-            dayDirs = walk
-                    .filter(p -> Files.isDirectory(p) && trashRoot.relativize(p).getNameCount() == 5)
-                    .toList();
+        // 경로의 날짜는 원본 업로드일이라 기준으로 쓰면 안 됨(2026-12-02 장애) — mtime = trash 이동 시각
+        Instant threshold = cutoff.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        List<Path> expired;
+        try (Stream<Path> found = Files.find(trashRoot, Integer.MAX_VALUE,
+                (p, attrs) -> attrs.isRegularFile() && attrs.lastModifiedTime().toInstant().isBefore(threshold))) {
+            expired = found.toList();
         }
 
         int deleted = 0;
-        for (Path dayDir : dayDirs) {
-            Path rel = trashRoot.relativize(dayDir); // {hospitalId}/{type}/{yyyy}/{MM}/{dd}
-            LocalDate dirDate;
+        for (Path file : expired) {
             try {
-                dirDate = LocalDate.of(
-                        Integer.parseInt(rel.getName(2).toString()),
-                        Integer.parseInt(rel.getName(3).toString()),
-                        Integer.parseInt(rel.getName(4).toString())
-                );
-            } catch (NumberFormatException | DateTimeException e) {
-                log.warn("purgeTrash skipped unexpected dir: {}", dayDir);
-                continue;
-            }
-            if (!dirDate.isAfter(cutoff)) {
-                deleteDirectory(dayDir);
+                Files.delete(file);
                 deleted++;
+            } catch (IOException e) {
+                log.warn("purgeTrash delete failed: {}", file);
             }
         }
 
@@ -154,21 +171,6 @@ public class LocalFileSystemStorageAdapter implements BackupStoragePort {
             }
         } catch (IOException e) {
             log.warn("purgeTrash deleteIfEmpty failed: {}", dir);
-        }
-    }
-
-    private void deleteDirectory(Path dir) {
-        try (Stream<Path> walk = Files.walk(dir)) {
-            List<Path> paths = walk.sorted(Comparator.reverseOrder()).toList();
-            for (Path path : paths) {
-                try {
-                    Files.delete(path);
-                } catch (IOException e) {
-                    log.warn("purgeTrash delete failed: {}", path);
-                }
-            }
-        } catch (IOException e) {
-            log.error("purgeTrash walk failed dir={} msg={}", dir, e.getMessage());
         }
     }
 
