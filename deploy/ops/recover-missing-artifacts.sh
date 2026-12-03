@@ -53,8 +53,14 @@ while IFS=$'\t' read -r id cocode type size path <&3; do
     if [[ -n $src ]]; then
         echo "$row"$'\t'"$src" >> "$OUT/restore.tsv"
         if $APPLY; then
-            sudo -u "$OWNER" mkdir -p "$(dirname "$path")"
-            sudo -u "$OWNER" ln "$src" "$path" || echo "복구 실패: $path" >&2
+            [[ $id =~ ^[0-9a-f-]{36}$ ]] || { echo "잘못된 id: $id" >&2; exit 1; }
+            # 스냅샷 이후 앱이 정상 evict한 artifact면 복구하지 않음 (purged인데 artifacts에 고아 파일이 남는 것 방지)
+            if [[ -z $(sql -e "SELECT 1 FROM backup_artifact WHERE id = '$id' AND purged_at IS NULL") ]]; then
+                echo "skip(이미 purged): $path" >&2
+            else
+                sudo -u "$OWNER" mkdir -p "$(dirname "$path")"
+                sudo -u "$OWNER" ln "$src" "$path" || echo "복구 실패: $path" >&2
+            fi
         fi
     elif [[ -n $reason ]]; then
         echo "$row"$'\t'"$reason" >> "$OUT/check.tsv"
